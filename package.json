@@ -1,0 +1,14 @@
+{
+  "name": "rollout-tape",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Rehearse SQLite migration interleavings and export an interactive failure replay.",
+  "bin": { "rollout-tape": "./src/cli.mjs" },
+  "engines": { "node": "^24.12.0 || >=25.1.0" },
+  "scripts": {
+    "demo": "node src/cli.mjs demo --html docs/index.html",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#151820">
+  <title>The backfill that overwrote a profile edit · RolloutTape</title>
+  <style>:root {
+  color-scheme: dark;
+  --background: #151820;
+  --panel: #1a1e27;
+  --inset: #12151c;
+  --border: #343b49;
+  --muted: #a6afc0;
+  --ink: #f4f2ee;
+  --peach: #ffb18f;
+  --mint: #a0e6bd;
+  --blue: #b4cfff;
+  --mono: 'Cascadia Mono', 'Consolas', 'Liberation Mono', monospace;
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--ink); }
+button, select, input { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .42; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.masthead { border-bottom: 1px solid var(--border); background: #171b23; }
+.masthead-inner, main { width: min(1180px, calc(100% - 64px)); margin: auto; }
+.masthead-inner { min-height: 68px; display: flex; justify-content: space-between; align-items: center; }
+.wordmark { display: flex; align-items: center; gap: 11px; font-weight: 730; font-size: 19px; letter-spacing: -.035em; }
+.mark { width: 27px; height: 25px; display: grid; align-content: center; gap: 3px; }
+.mark i { display: block; width: 13px; height: 4px; border-radius: 1px; background: var(--peach); }
+.mark i:nth-child(2) { margin-left: 7px; width: 17px; }
+.mark i:nth-child(3) { margin-left: 14px; }
+.environment, .step-label, .position { font: 12px var(--mono); color: var(--muted); }
+.environment { display: flex; align-items: center; gap: 9px; }
+.environment span { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+.title-block { padding: 42px 0 28px; }
+h1 { margin: 0; max-width: 1060px; font-size: clamp(34px, 4.25vw, 64px); font-weight: 690; line-height: 1.06; letter-spacing: -.058em; overflow-wrap: anywhere; text-wrap: balance; }
+.title-block p { max-width: 740px; margin: 15px 0 0; color: var(--muted); font-size: 16px; line-height: 1.55; }
+.variant-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-bottom: 16px; }
+.variant { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; min-height: 68px; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+button.variant:hover { background: #222935; }
+.variant[aria-pressed='true'] { background: #222630; border-color: #b4cfff; }
+.variant-name { display: block; font-size: 15px; font-weight: 660; overflow-wrap: anywhere; }
+.variant-coverage { margin-top: 5px; display: block; color: var(--muted); font: 12px var(--mono); }
+.status-tag { width: fit-content; padding: 5px 8px; border: 1px solid transparent; border-radius: 5px; font: 11px var(--mono); line-height: 1.3; white-space: nowrap; margin: 0; }
+.status-tag.failed { background: #3c2828; color: var(--peach); border-color: #62413c; }
+.status-tag.passed { background: #22362e; color: var(--mint); border-color: #3b594a; }
+.status-tag.partial { background: #252f43; color: var(--blue); border-color: #455573; }
+.workbench { display: grid; grid-template-columns: minmax(285px, .73fr) minmax(0, 1.55fr); gap: 16px; align-items: start; }
+.panel { border: 1px solid var(--border); background: var(--panel); border-radius: 12px; min-width: 0; }
+.panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 19px 20px 16px; border-bottom: 1px solid var(--border); }
+h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.panel-header p:not(.status-tag) { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.pick select { background: var(--inset); color: var(--ink); min-height: 30px; border-radius: 5px; border: 1px solid var(--border); padding: 4px; font-size: 12px; }
+#timeline { padding: 12px; }
+.stage-group { padding-bottom: 6px; }
+.stage-label { margin: 5px 7px 5px; font: 11px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.stage-group ol { list-style: none; margin: 0; padding: 0; }
+.step { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 6px; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 7px 6px; text-align: left; font-size: 13px; }
+.step:hover { background: #222935; }
+.step[aria-current='step'] { background: #293246; border-color: #485c7e; }
+.step.failed[aria-current='step'] { background: #37282c; border-color: #80524d; }
+.step-icon { color: var(--mint); font: 13px var(--mono); }
+.step.failed .step-icon { color: var(--peach); }
+.step-name, .actor { overflow-wrap: anywhere; }
+.actor { color: var(--muted); font: 10px var(--mono); max-width: 85px; text-align: right; }
+.skipped { margin: 3px 7px; color: var(--muted); font-size: 12px; }
+.sequence-footer { border-top: 1px solid var(--border); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.text-button { background: transparent; color: var(--blue); border: 0; padding: 5px 3px; font-size: 12px; }
+.text-button:hover { text-decoration: underline; }
+#copy-status { color: var(--muted); font-size: 12px; }
+.copy-field { width: 100%; color: var(--ink); background: var(--inset); border: 1px solid var(--border); border-radius: 4px; padding: 5px; font: 12px var(--mono); }
+.inspector-header { align-items: center; }
+.inspector-header h2 { margin-top: 4px; font-size: 22px; }
+.inspector-header .step-label { margin: 0 !important; }
+#detail { padding: 16px 20px; min-height: 250px; }
+.notice { margin: 0 0 12px; color: var(--peach); border-left: 2px solid var(--peach); background: #2b2228; padding: 9px 11px; font-size: 13px; overflow-wrap: anywhere; }
+.observations { display: grid; gap: 10px; grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); margin-bottom: 14px; }
+.data-card { min-width: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--inset); }
+.data-card h3 { margin: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); }
+.data-card p { padding: 8px 10px; margin: 0; font-size: 12px; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font: 11px var(--mono); }
+td, th { padding: 8px 9px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+th { color: var(--muted); font-weight: 400; }
+tr:last-child td { border-bottom: 0; }
+td.changed { color: var(--peach); background: #2b2228; }
+.sql summary { color: var(--muted); font-size: 12px; padding: 0 0 8px; cursor: pointer; }
+pre { margin: 0 0 14px; border: 1px solid var(--border); border-radius: 7px; background: var(--inset); color: var(--blue); padding: 10px 11px; font: 12px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.watch-list { display: grid; gap: 9px; }
+.transport { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding: 12px 20px; }
+.control { width: 34px; height: 33px; background: #232936; border: 1px solid var(--border); border-radius: 5px; }
+.control:hover:not(:disabled) { background: #30394a; }
+.play { min-width: 59px; width: auto; padding: 0 9px; font-size: 12px; }
+.scrub { flex: 1; display: flex; padding: 0 6px; }
+.scrub input { width: 100%; min-width: 0; accent-color: #b4cfff; }
+.position { white-space: nowrap; font-variant-numeric: tabular-nums; }
+footer { color: var(--muted); font-size: 12px; padding: 22px 0; }
+@media (max-width: 820px) {
+  .masthead-inner, main { width: calc(100% - 36px); }
+  .title-block { padding-top: 29px; }
+  .workbench { grid-template-columns: 1fr; }
+}
+@media (max-width: 470px) {
+  .masthead-inner, main { width: calc(100% - 28px); }
+  .masthead-inner { min-height: 55px; }
+  .variant { min-height: 58px; }
+  .observations { grid-template-columns: minmax(0, 1fr); }
+  .panel-header, #detail, .transport { padding-right: 13px; padding-left: 13px; }
+}
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>RolloutTape</div>
+      <span class="environment"><span aria-hidden="true"></span> SQLite replay</span>
+    </div>
+  </header>
+  <main>
+    <section class="title-block" aria-labelledby="report-title">
+      <h1 id="report-title"></h1>
+      <p id="report-description"></p>
+    </section>
+    <section class="variant-list" id="variants" aria-label="Report variants"></section>
+    <section class="workbench" aria-label="Replay workbench">
+      <aside class="panel sequence" aria-labelledby="sequence-title">
+        <div class="panel-header">
+          <div><h2 id="sequence-title">Execution order</h2><p id="coverage"></p></div>
+          <label class="pick" id="tape-picker"><span class="sr-only">Choose a schedule</span><select id="tape"></select></label>
+        </div>
+        <div id="timeline"></div>
+        <div class="sequence-footer">
+          <button class="text-button" id="copy" type="button">Copy step IDs</button>
+          <span id="copy-status" role="status"></span>
+        </div>
+      </aside>
+      <article class="panel inspector" aria-labelledby="frame-title">
+        <div class="panel-header inspector-header">
+          <div><p class="step-label" id="frame-context"></p><h2 id="frame-title"></h2></div>
+          <p id="frame-result" class="status-tag" role="status"></p>
+        </div>
+        <div id="detail"></div>
+        <div class="transport">
+          <button id="previous" class="control" aria-label="Previous step" type="button">←</button>
+          <button id="play" class="control play" type="button">Play</button>
+          <button id="next" class="control" aria-label="Next step" type="button">→</button>
+          <label class="scrub"><span class="sr-only">Scrub through steps</span><input id="scrub" type="range" min="0" value="0"></label>
+          <span id="position" class="position"></span>
+        </div>
+      </article>
+    </section>
+    <noscript><p class="notice">Enable JavaScript to inspect the replay.</p></noscript>
+    <footer>Each execution order runs against a fresh in-memory database.</footer>
+  </main>
+  <script type="application/json" id="report-data">{"version":1,"title":"The backfill that overwrote a profile edit","description":"A background job copies email into contact_email. A profile edit updates both columns, but a stale backfill batch can still overwrite the new address.","variants":[{"label":"Original migration","title":"The backfill that overwrote a profile edit","description":"A background job copies email into contact_email. A profile edit updates both columns, but a stale backfill batch can still overwrite the new address.","scope":"explore","total":"3","explored":3,"passed":2,"failed":1,"tapes":[{"status":"failed","order":["expand","snapshot","edit","apply","contract"],"frames":[{"kind":"setup","stage":"Setup","stageIndex":-1,"lane":"Database","label":"Load fixture","sql":"CREATE TABLE accounts (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\nINSERT INTO accounts VALUES (1, 'ava@example.test'), (2, 'noah@example.test');","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test"},{"id":2,"email":"noah@example.test"}],"clipped":false}]},{"id":"expand","label":"Add the new column","kind":"sql","stage":"Expand schema","stageIndex":0,"lane":"Migration","sql":"ALTER TABLE accounts ADD COLUMN contact_email TEXT;\nCREATE TABLE backfill_queue (id INTEGER PRIMARY KEY, snapshot_email TEXT NOT NULL);","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"snapshot","label":"Snapshot the batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"INSERT INTO backfill_queue\nSELECT id, email FROM accounts\nWHERE contact_email IS NULL;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"edit","label":"Save a profile edit","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"App write","sql":"UPDATE accounts\nSET email = 'ava.new@example.test',\n    contact_email = 'ava.new@example.test'\nWHERE id = 1;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"apply","label":"Apply the batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"UPDATE accounts\nSET contact_email = (SELECT snapshot_email FROM backfill_queue WHERE id = accounts.id)\nWHERE id IN (SELECT id FROM backfill_queue);","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"label":"Old and new readers agree","kind":"check","stage":"Mixed app versions","stageIndex":1,"lane":"Check","sql":"SELECT id, email, contact_email FROM accounts\nWHERE email IS NOT contact_email\nORDER BY id;","status":"failed","expected":[],"actual":[{"id":1,"email":"ava.new@example.test","contact_email":"ava@example.test"}],"error":"Observed rows differ from expected rows","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]}],"skipped":2},{"status":"passed","order":["expand","snapshot","apply","edit","contract"],"frames":[{"kind":"setup","stage":"Setup","stageIndex":-1,"lane":"Database","label":"Load fixture","sql":"CREATE TABLE accounts (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\nINSERT INTO accounts VALUES (1, 'ava@example.test'), (2, 'noah@example.test');","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test"},{"id":2,"email":"noah@example.test"}],"clipped":false}]},{"id":"expand","label":"Add the new column","kind":"sql","stage":"Expand schema","stageIndex":0,"lane":"Migration","sql":"ALTER TABLE accounts ADD COLUMN contact_email TEXT;\nCREATE TABLE backfill_queue (id INTEGER PRIMARY KEY, snapshot_email TEXT NOT NULL);","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"snapshot","label":"Snapshot the batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"INSERT INTO backfill_queue\nSELECT id, email FROM accounts\nWHERE contact_email IS NULL;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"apply","label":"Apply the batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"UPDATE accounts\nSET contact_email = (SELECT snapshot_email FROM backfill_queue WHERE id = accounts.id)\nWHERE id IN (SELECT id FROM backfill_queue);","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":"ava@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"id":"edit","label":"Save a profile edit","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"App write","sql":"UPDATE accounts\nSET email = 'ava.new@example.test',\n    contact_email = 'ava.new@example.test'\nWHERE id = 1;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"label":"Old and new readers agree","kind":"check","stage":"Mixed app versions","stageIndex":1,"lane":"Check","sql":"SELECT id, email, contact_email FROM accounts\nWHERE email IS NOT contact_email\nORDER BY id;","status":"passed","expected":[],"actual":[],"watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"id":"contract","label":"Drop the old column","kind":"sql","stage":"Retire old column","stageIndex":2,"lane":"Migration","sql":"DROP TABLE backfill_queue;\nALTER TABLE accounts DROP COLUMN email;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"contact_email":"ava.new@example.test"},{"id":2,"contact_email":"noah@example.test"}],"clipped":false}]},{"label":"New reader sees the saved edit","kind":"check","stage":"Retire old column","stageIndex":2,"lane":"Check","sql":"SELECT contact_email FROM accounts WHERE id = 1;","status":"passed","expected":[{"contact_email":"ava.new@example.test"}],"actual":[{"contact_email":"ava.new@example.test"}],"watches":[{"label":"Accounts","rows":[{"id":1,"contact_email":"ava.new@example.test"},{"id":2,"contact_email":"noah@example.test"}],"clipped":false}]}],"skipped":0}],"complete":true},{"label":"Guarded backfill","title":"Guarded backfill","description":"The backfill updates only rows whose new column is still empty. The recent profile edit survives even when the backfill started with an older snapshot.","scope":"explore","total":"3","explored":3,"passed":3,"failed":0,"tapes":[{"status":"passed","order":["expand","snapshot","edit","apply","contract"],"frames":[{"kind":"setup","stage":"Setup","stageIndex":-1,"lane":"Database","label":"Load fixture","sql":"CREATE TABLE accounts (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\nINSERT INTO accounts VALUES (1, 'ava@example.test'), (2, 'noah@example.test');","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test"},{"id":2,"email":"noah@example.test"}],"clipped":false}]},{"id":"expand","label":"Add the new column","kind":"sql","stage":"Expand schema","stageIndex":0,"lane":"Migration","sql":"ALTER TABLE accounts ADD COLUMN contact_email TEXT;\nCREATE TABLE backfill_queue (id INTEGER PRIMARY KEY, snapshot_email TEXT NOT NULL);","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"snapshot","label":"Snapshot the batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"INSERT INTO backfill_queue\nSELECT id, email FROM accounts\nWHERE contact_email IS NULL;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava@example.test","contact_email":null},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"edit","label":"Save a profile edit","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"App write","sql":"UPDATE accounts\nSET email = 'ava.new@example.test',\n    contact_email = 'ava.new@example.test'\nWHERE id = 1;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":null}],"clipped":false}]},{"id":"apply","label":"Apply the guarded batch","kind":"sql","stage":"Mixed app versions","stageIndex":1,"lane":"Backfill","sql":"UPDATE accounts\nSET contact_email = (SELECT snapshot_email FROM backfill_queue WHERE id = accounts.id)\nWHERE id IN (SELECT id FROM backfill_queue)\n  AND contact_email IS NULL;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"label":"Old and new readers agree","kind":"check","stage":"Mixed app versions","stageIndex":1,"lane":"Check","sql":"SELECT id, email, contact_email FROM accounts\nWHERE email IS NOT contact_email\nORDER BY id;","status":"passed","expected":[],"actual":[],"watches":[{"label":"Accounts","rows":[{"id":1,"email":"ava.new@example.test","contact_email":"ava.new@example.test"},{"id":2,"email":"noah@example.test","contact_email":"noah@example.test"}],"clipped":false}]},{"id":"contract","label":"Drop the old column","kind":"sql","stage":"Retire old column","stageIndex":2,"lane":"Migration","sql":"DROP TABLE backfill_queue;\nALTER TABLE accounts DROP COLUMN email;","status":"passed","watches":[{"label":"Accounts","rows":[{"id":1,"contact_email":"ava.new@example.test"},{"id":2,"contact_email":"noah@example.test"}],"clipped":false}]},{"label":"New reader sees the saved edit","kind":"check","stage":"Retire old column","stageIndex":2,"lane":"Check","sql":"SELECT contact_email FROM accounts WHERE id = 1;","status":"passed","expected":[{"contact_email":"ava.new@example.test"}],"actual":[{"contact_email":"ava.new@example.test"}],"watches":[{"label":"Accounts","rows":[{"id":1,"contact_email":"ava.new@example.test"},{"id":2,"contact_email":"noah@example.test"}],"clipped":false}]}],"skipped":0}],"complete":true}]}</script>
+  <script>(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const report = JSON.parse(byId('report-data').textContent);
+  let variantIndex = 0;
+  let tapeIndex = 0;
+  let frameIndex = 0;
+  let playback = null;
+  let stepButtons = [];
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function variant() { return report.variants[variantIndex]; }
+  function tape() { return variant().tapes[tapeIndex]; }
+  function frame() { return tape().frames[frameIndex]; }
+
+  function statusTag(status, text) { return element('span', text, `status-tag ${status}`); }
+
+  function summary(item) {
+    if (item.scope === 'replay') return '1 chosen schedule';
+    return `${item.explored} of ${item.total} schedules explored`;
+  }
+
+  function renderVariants() {
+    const tabs = report.variants.map((item, index) => {
+      const interactive = report.variants.length > 1;
+      const tab = element(interactive ? 'button' : 'div', undefined, 'variant');
+      if (interactive) {
+        tab.type = 'button';
+        tab.setAttribute('aria-pressed', String(index === variantIndex));
+        tab.addEventListener('click', () => selectVariant(index));
+      }
+      const caption = element('div');
+      caption.append(element('span', item.label, 'variant-name'),
+        element('span', summary(item), 'variant-coverage'));
+      const status = item.failed ? ['failed', `${item.failed} failed`]
+        : item.complete || item.scope === 'replay' ? ['passed', `${item.passed} passed`]
+        : ['partial', 'Partial coverage'];
+      tab.append(caption, statusTag(...status));
+      return tab;
+    });
+    byId('variants').replaceChildren(...tabs);
+  }
+
+  function selectVariant(index) {
+    if (index === variantIndex) return;
+    const anchor = frame();
+    pause();
+    variantIndex = index;
+    tapeIndex = 0;
+    const sameStep = tape().frames.findIndex(candidate => anchor.id ? candidate.id === anchor.id
+      : candidate.kind === anchor.kind && candidate.stageIndex === anchor.stageIndex && candidate.label === anchor.label);
+    frameIndex = sameStep === -1 ? tape().frames.length - 1 : sameStep;
+    byId('report-description').textContent = variant().description;
+    Array.from(byId('variants').children).forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
+    renderTape();
+  }
+
+  function renderTape() {
+    const options = variant().tapes.map((item, index) => {
+      const name = item.status === 'failed' ? 'Failing schedule' : 'Passing schedule';
+      const option = element('option', name);
+      option.value = String(index);
+      return option;
+    });
+    const picker = byId('tape');
+    picker.replaceChildren(...options);
+    picker.value = String(tapeIndex);
+    byId('tape-picker').hidden = options.length < 2;
+    byId('coverage').textContent = tape().status === 'failed' ? 'Stopped at the first failure' : 'Reached the last step';
+    byId('copy-status').textContent = '';
+    byId('copy-order-field')?.remove();
+
+    const groups = [];
+    stepButtons = [];
+    let lastStage;
+    let steps;
+    for (const [index, current] of tape().frames.entries()) {
+      if (lastStage !== current.stageIndex) {
+        const group = element('section', undefined, 'stage-group');
+        steps = element('ol');
+        group.append(element('p', current.stage, 'stage-label'), steps);
+        groups.push(group);
+        lastStage = current.stageIndex;
+      }
+      const item = element('li');
+      const button = element('button', undefined, `step ${current.status}`);
+      button.type = 'button';
+      button.setAttribute('aria-label', `${current.label}, ${current.lane}, ${current.status}`);
+      const icon = element('span', current.status === 'failed' ? '×' : '✓', 'step-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      button.append(icon, element('span', current.label, 'step-name'), element('span', current.lane, 'actor'));
+      button.addEventListener('click', () => seek(index));
+      item.append(button);
+      steps.append(item);
+      stepButtons.push(button);
+    }
+
+    if (tape().skipped) {
+      groups.push(element('p', `${tape().skipped} later ${tape().skipped === 1 ? 'step' : 'steps'} skipped`, 'skipped'));
+    }
+    byId('timeline').replaceChildren(...groups);
+    byId('scrub').max = String(tape().frames.length - 1);
+    renderFrame();
+  }
+
+  function valueText(value) {
+    if (value === null) return 'NULL';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+
+  function dataCard(title, rows, options = {}) {
+    const card = element('section', undefined, 'data-card');
+    card.append(element('h3', title));
+    if (!rows?.length) {
+      card.append(element('p', options.error ?? (rows ? 'No rows' : 'Unavailable')));
+      return card;
+    }
+
+    const visible = rows.slice(0, 20);
+    const columns = Array.from(new Set(visible.flatMap(row => Object.keys(row))));
+    const table = element('table');
+    const header = table.createTHead().insertRow();
+    for (const key of columns) {
+      const heading = element('th', key);
+      heading.scope = 'col';
+      header.append(heading);
+    }
+    const body = table.createTBody();
+    visible.forEach((row, index) => {
+      const tr = body.insertRow();
+      for (const key of columns) {
+        const cell = tr.insertCell();
+        cell.textContent = Object.hasOwn(row, key) ? valueText(row[key]) : '—';
+        if (options.compare && JSON.stringify(row[key]) !== JSON.stringify(options.compare[index]?.[key])) {
+          cell.className = 'changed';
+        }
+      }
+    });
+    const scroll = element('div', undefined, 'table-scroll');
+    scroll.append(table);
+    card.append(scroll);
+    if (options.clipped || rows.length > visible.length) card.append(element('p', `Showing the first ${visible.length} rows`));
+    return card;
+  }
+
+  function renderFrame() {
+    const current = frame();
+    byId('frame-context').textContent = `${current.stage} / ${current.lane}`;
+    byId('frame-title').textContent = current.label;
+    const result = byId('frame-result');
+    result.className = `status-tag ${current.status}`;
+    result.textContent = current.status === 'failed' ? 'Failed' : 'Passed';
+    stepButtons.forEach((button, index) => {
+      if (index === frameIndex) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    });
+
+    const detail = byId('detail');
+    detail.replaceChildren();
+    if (current.error) detail.append(element('p', current.error, 'notice'));
+    if (current.kind === 'check') {
+      const compare = current.status === 'failed' ? current.expected : undefined;
+      const cards = element('div', undefined, 'observations');
+      cards.append(dataCard('Observed', current.actual, { compare }), dataCard('Expected', current.expected));
+      detail.append(cards);
+    }
+
+    const sql = element('details', undefined, 'sql');
+    sql.open = true;
+    const code = element('pre');
+    code.append(element('code', current.sql));
+    sql.append(element('summary', 'SQL'), code);
+    detail.append(sql);
+
+    if (current.watches.length) {
+      const list = element('div', undefined, 'watch-list');
+      for (const watch of current.watches) {
+        list.append(dataCard(watch.label, watch.rows, { clipped: watch.clipped, error: watch.error }));
+      }
+      detail.append(list);
+    }
+    byId('previous').disabled = frameIndex === 0;
+    byId('next').disabled = frameIndex === tape().frames.length - 1;
+    byId('scrub').value = String(frameIndex);
+    byId('position').textContent = `${frameIndex + 1} / ${tape().frames.length}`;
+  }
+
+  function pause() {
+    clearInterval(playback);
+    playback = null;
+    byId('play').textContent = 'Play';
+  }
+
+  function seek(index) {
+    pause();
+    frameIndex = index;
+    renderFrame();
+  }
+
+  byId('report-title').textContent = report.title;
+  byId('report-description').textContent = report.description;
+  byId('tape').addEventListener('change', event => {
+    pause();
+    tapeIndex = Number(event.target.value);
+    frameIndex = tape().status === 'failed' ? tape().frames.length - 1 : 0;
+    renderTape();
+  });
+  byId('previous').addEventListener('click', () => seek(frameIndex - 1));
+  byId('next').addEventListener('click', () => seek(frameIndex + 1));
+  byId('scrub').addEventListener('input', event => seek(Number(event.target.value)));
+  byId('play').addEventListener('click', () => {
+    if (playback !== null) return pause();
+    if (frameIndex === tape().frames.length - 1) seek(0);
+    byId('play').textContent = 'Pause';
+    playback = setInterval(() => {
+      frameIndex += 1;
+      renderFrame();
+      if (frameIndex === tape().frames.length - 1) pause();
+    }, 850);
+  });
+  byId('copy').addEventListener('click', async () => {
+    const order = tape().order.join(',');
+    try {
+      await navigator.clipboard.writeText(order);
+      byId('copy-status').textContent = 'Copied';
+    } catch {
+      byId('copy-order-field')?.remove();
+      const field = element('input', undefined, 'copy-field');
+      field.id = 'copy-order-field';
+      field.readOnly = true;
+      field.value = order;
+      field.setAttribute('aria-label', 'Schedule step IDs');
+      byId('copy').parentElement.append(field);
+      field.select();
+      byId('copy-status').textContent = 'Selected';
+    }
+  });
+
+  frameIndex = tape().status === 'failed' ? tape().frames.length - 1 : 0;
+  renderVariants();
+  renderTape();
+})();
+</script>
+</body>
+</html>

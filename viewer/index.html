@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#151820">
+  <title>__REPORT_TITLE__ · RolloutTape</title>
+  <style>__REPORT_CSS__</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>RolloutTape</div>
+      <span class="environment"><span aria-hidden="true"></span> SQLite replay</span>
+    </div>
+  </header>
+  <main>
+    <section class="title-block" aria-labelledby="report-title">
+      <h1 id="report-title"></h1>
+      <p id="report-description"></p>
+    </section>
+    <section class="variant-list" id="variants" aria-label="Report variants"></section>
+    <section class="workbench" aria-label="Replay workbench">
+      <aside class="panel sequence" aria-labelledby="sequence-title">
+        <div class="panel-header">
+          <div><h2 id="sequence-title">Execution order</h2><p id="coverage"></p></div>
+          <label class="pick" id="tape-picker"><span class="sr-only">Choose a schedule</span><select id="tape"></select></label>
+        </div>
+        <div id="timeline"></div>
+        <div class="sequence-footer">
+          <button class="text-button" id="copy" type="button">Copy step IDs</button>
+          <span id="copy-status" role="status"></span>
+        </div>
+      </aside>
+      <article class="panel inspector" aria-labelledby="frame-title">
+        <div class="panel-header inspector-header">
+          <div><p class="step-label" id="frame-context"></p><h2 id="frame-title"></h2></div>
+          <p id="frame-result" class="status-tag" role="status"></p>
+        </div>
+        <div id="detail"></div>
+        <div class="transport">
+          <button id="previous" class="control" aria-label="Previous step" type="button">←</button>
+          <button id="play" class="control play" type="button">Play</button>
+          <button id="next" class="control" aria-label="Next step" type="button">→</button>
+          <label class="scrub"><span class="sr-only">Scrub through steps</span><input id="scrub" type="range" min="0" value="0"></label>
+          <span id="position" class="position"></span>
+        </div>
+      </article>
+    </section>
+    <noscript><p class="notice">Enable JavaScript to inspect the replay.</p></noscript>
+    <footer>Each execution order runs against a fresh in-memory database.</footer>
+  </main>
+  <script type="application/json" id="report-data">__REPORT_DATA__</script>
+  <script>__REPORT_JS__</script>
+</body>
+</html>

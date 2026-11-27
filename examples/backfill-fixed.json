@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "title": "Guarded backfill",
+  "description": "The backfill updates only rows whose new column is still empty. The recent profile edit survives even when the backfill started with an older snapshot.",
+  "setup": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\nINSERT INTO accounts VALUES (1, 'ava@example.test'), (2, 'noah@example.test');",
+  "watch": [
+    { "label": "Accounts", "query": "SELECT * FROM accounts ORDER BY id" }
+  ],
+  "stages": [
+    {
+      "label": "Expand schema",
+      "lanes": [{ "label": "Migration", "steps": [{
+        "id": "expand", "label": "Add the new column",
+        "sql": "ALTER TABLE accounts ADD COLUMN contact_email TEXT;\nCREATE TABLE backfill_queue (id INTEGER PRIMARY KEY, snapshot_email TEXT NOT NULL);"
+      }] }]
+    },
+    {
+      "label": "Mixed app versions",
+      "lanes": [
+        { "label": "Backfill", "steps": [
+          { "id": "snapshot", "label": "Snapshot the batch", "sql": "INSERT INTO backfill_queue\nSELECT id, email FROM accounts\nWHERE contact_email IS NULL;" },
+          { "id": "apply", "label": "Apply the guarded batch", "sql": "UPDATE accounts\nSET contact_email = (SELECT snapshot_email FROM backfill_queue WHERE id = accounts.id)\nWHERE id IN (SELECT id FROM backfill_queue)\n  AND contact_email IS NULL;" }
+        ] },
+        { "label": "App write", "steps": [
+          { "id": "edit", "label": "Save a profile edit", "sql": "UPDATE accounts\nSET email = 'ava.new@example.test',\n    contact_email = 'ava.new@example.test'\nWHERE id = 1;" }
+        ] }
+      ],
+      "checks": [{
+        "label": "Old and new readers agree",
+        "query": "SELECT id, email, contact_email FROM accounts\nWHERE email IS NOT contact_email\nORDER BY id;",
+        "expect": []
+      }]
+    },
+    {
+      "label": "Retire old column",
+      "lanes": [{ "label": "Migration", "steps": [{
+        "id": "contract", "label": "Drop the old column",
+        "sql": "DROP TABLE backfill_queue;\nALTER TABLE accounts DROP COLUMN email;"
+      }] }],
+      "checks": [{
+        "label": "New reader sees the saved edit",
+        "query": "SELECT contact_email FROM accounts WHERE id = 1;",
+        "expect": [{ "contact_email": "ava.new@example.test" }]
+      }]
+    }
+  ]
+}
